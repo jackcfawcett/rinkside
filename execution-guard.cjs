@@ -73,25 +73,32 @@ function clientOrderId(gameKey, score, playerId) {
 // Public read-only orderbook check: best YES ask = 100 - best NO bid.
 async function probePublicOrderbook(ticker, fetchImpl = fetch) {
   const observedAtStart = Date.now();
-  const url = `https://api.elections.kalshi.com/trade-api/v2/markets/${encodeURIComponent(ticker)}/orderbook`;
+  const url = `https://external-api.kalshi.com/trade-api/v2/markets/${encodeURIComponent(ticker)}/orderbook`;
   try {
     const r = await fetchImpl(url, { signal: AbortSignal.timeout(4000) });
-    const observedAtEnd = Date.now();
-    if (!r.ok) return { ok: false, status: r.status, observedAtStart, observedAtEnd };
+    if (!r.ok) return { ok: false, status: r.status, observedAtStart, observedAtEnd: Date.now() };
     const body = await r.json();
-    const noBids = body?.orderbook?.no || [];
+    const observedAtEnd = Date.now();
+    // The current book quotes dollars to four decimal places. Older fixtures use cents.
+    const fixed = body?.orderbook_fp != null;
+    const noBids = fixed ? body.orderbook_fp.no_dollars : body?.orderbook?.no;
+    if (!Array.isArray(noBids)) throw Error('Unrecognized order book response');
     let bestNoBid = null;
-    for (const level of noBids) {
-      const price = Number(level?.[0]), qty = Number(level?.[1]);
-      if (Number.isFinite(price) && qty > 0 && (!bestNoBid || price > bestNoBid.price)) {
-        bestNoBid = { price, qty };
+    for (const [rawPrice, rawQty] of noBids) {
+      const hundredths = Math.round(Number(rawPrice) * (fixed ? 10000 : 100));
+      const qty = Number(rawQty);
+      if (!(hundredths > 0 && hundredths < 10000) || !Number.isFinite(qty) || qty < 0) {
+        throw Error('Invalid order book level');
+      }
+      if (qty > 0 && (!bestNoBid || hundredths > bestNoBid.hundredths)) {
+        bestNoBid = { hundredths, qty };
       }
     }
     return {
       ok: true,
       observedAtStart,
       observedAtEnd,
-      bestYesAskCents: bestNoBid ? 100 - bestNoBid.price : null,
+      bestYesAskCents: bestNoBid ? (10000 - bestNoBid.hundredths) / 100 : null,
       bestYesAskSize: bestNoBid ? bestNoBid.qty : 0
     };
   } catch (err) {

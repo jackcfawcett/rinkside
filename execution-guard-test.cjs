@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { takerFeeCents, sizeOrder, scrub, createGuard } = require('./execution-guard.cjs');
+const { takerFeeCents, sizeOrder, scrub, createGuard, probePublicOrderbook } = require('./execution-guard.cjs');
 
 // 1. Fee formula verification against published Kalshi curve (July 7, 2026)
 assert.equal(takerFeeCents(100, 10), 63);
@@ -46,6 +46,15 @@ assert.deepEqual(cleaned, { player: 'Jeffrey Viel', nested: { cents: 6 } });
 
 // 4. End-to-end guard lifecycle: duplicates, reversals, shootouts, scorer flip, timeout, restart
 (async () => {
+  const probe = body => probePublicOrderbook('fixture', async () => ({ok: true, json: async () => body}));
+  const book = await probe({orderbook_fp: {no_dollars: [['0.1500', '100.00'], ['0.5125', '2.50'], ['0.82', '0']]}});
+  assert.equal(book.bestYesAskCents, 48.75);
+  assert.equal(book.bestYesAskSize, 2.5);
+  assert.equal((await probe({orderbook: {no: [[15, 100]]}})).bestYesAskCents, 85);
+  assert.equal((await probe({orderbook_fp: {no_dollars: []}})).bestYesAskCents, null);
+  assert.equal((await probe({})).ok, false);
+  assert.equal((await probe({orderbook_fp: {no_dollars: [['bad', '1']]}})).ok, false);
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rinkside-guard-'));
   let now = 1_800_000_000_000;
   const clock = () => now;
