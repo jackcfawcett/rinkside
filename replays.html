@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replays · Rinkside</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eff6ff;background:#0b131e;font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}header{background:#101b29;border-bottom:1px solid #26384b}
+nav,main{max-width:1300px;margin:auto;padding:0 4%}nav,.line,.brand,.slot,.goal,.result{display:flex;align-items:center;gap:14px}
+nav{height:64px;gap:24px}a{color:#c3d5e7;text-decoration:none}nav a{font-weight:600}nav a:hover,a:hover{color:#72e5c1}
+nav .current{color:#72e5c1;display:flex;align-items:center;height:100%;border-bottom:3px solid}
+.brand{font-size:20px;font-weight:700;letter-spacing:-.5px;color:white;gap:9px;margin-right:5px}
+.mark{display:flex;gap:3px;transform:skew(-15deg)}.mark:before,.mark:after{content:"";width:13px;height:22px;background:#68e0bc;border-radius:3px}.mark:after{background:#edf7ff}
+h1{font-size:31px;margin:0;letter-spacing:-.7px}h2{font-size:16px;color:#d0dfef;margin:30px 0 12px;font-weight:600}
+.line{justify-content:space-between;flex-wrap:wrap}.head{margin:32px 0 0}p{color:#a2b7cf;margin:6px 0}
+button,input,.save{font:inherit;border:1px solid #35495e;border-radius:7px;background:#172636;color:#eaf4ff;padding:9px 14px}
+button,.save{cursor:pointer}button:hover,.save:hover{background:#20394c;border-color:#56718b}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #6fe6c4;outline-offset:2px}
+input{width:min(100%,300px);background:#111e2b}input::placeholder{color:#90a7c1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:20px}
+article{background:#121f2e;border:1px solid #283b50;border-radius:14px;overflow:hidden;padding:20px;display:flex;flex-direction:column}
+.result{white-space:nowrap;font-size:23px;letter-spacing:.1px;font-weight:700;gap:10px}
+.result b{font-size:20px;color:#74e6c6;font-variant-numeric:tabular-nums}
+.play{font-weight:650;background:#72e5c1;color:#0d2b25;border-color:#72e5c1;padding:9px 18px}
+.play:hover{background:#99f4d7}
+small,.foot{color:#a0b6ce;font-size:13px}article>.meta{margin:4px 0 17px}
+.kicker{color:#ffc366;font-weight:650;letter-spacing:1px;font-size:12px;margin-bottom:6px}
+.goal{font-size:14px;gap:12px;width:100%;border:none;background:none;justify-content:flex-start;text-align:left;padding:10px 5px;border-radius:5px;border-top:1px solid #223649}
+.goal:before{content:"";width:8px;height:8px;transform:rotate(45deg);background:#ffc366;flex:none;border:1px solid #ffc366;border-radius:2px;margin-left:2px}
+.goal:disabled{color:#95a9c1;cursor:default;background:transparent}
+.goal:disabled:before{background:none;border-color:#af8851}
+.goal .when{color:#b8cbe1;font-variant-numeric:tabular-nums;width:72px;flex:none}
+.goal b{flex:1}.goal .cue{color:#ffce85;font-size:13px;white-space:nowrap}.goal:disabled .cue{color:#97aabe}
+.saves{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:18px;margin-top:auto}
+.save{font-size:13px;padding:6px 11px}footer{padding:28px 0 42px;font-size:13px;color:#9db4cc}
+#msg:not(:empty){padding:40px 15px;text-align:center;border:1px dashed #36506c;margin-top:22px;border-radius:12px}
+@media(max-width:640px){nav{gap:14px;font-size:14px}.brand{font-size:17px}.result{font-size:18px;gap:6px}.result b{font-size:17px}.goal{font-size:12px;gap:7px}.goal .when{width:58px}.goal .cue{font-size:11px}article{padding:15px}.head{margin-top:19px}.play{font-size:13px;padding:8px 11px}.mark{display:none}input{width:100%}.goal:before{width:6px;height:6px}}
+</style>
+<header><nav><a class="brand" href="/"><i class="mark"></i>Rinkside</a><a href="/">Live</a><a href="/multiview">Multiview</a><a class="current" aria-current="page" href="/replays">Replays</a></nav></header>
+<main>
+<div class="head line"><div><h1>Replays</h1><p>Touchdowns and goals include up to 30 seconds before and after the score changes.</p></div><input id="filter" type="search" aria-label="Filter by team or scorer" placeholder="Search teams or scorers"></div>
+<p id="msg">Loading saved games…</p><div id="games"></div>
+<footer>Select a scorer to play the clip. Shorter clips indicate gaps in coverage. New clips can also be downloaded as MP4 files.</footer>
+</main>
+<script src="/player.js"></script>
+<script>
+const $=s=>document.getElementById(s);
+const node=(tag,c,text)=>{const e=document.createElement(tag);e.className=c;e.textContent=text||'';return e};
+const fmtDay=new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric',weekday:'long'});
+const fmtTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
+function teamCard(g){
+ const card=node('article',''),header=node('div','line'),result=node('div','result');
+ const [away,home]=g.label.split(' @ '),score=g.result||g.goals.at(-1)?.score;
+ result.append(node('span','',away),node('b','',score||'@'),node('span','',home));
+ const goals=g.goals.filter(x=>x.available);
+ const nfl=g.sport==='NFL';
+ const count=node('div','kicker',(nfl?'NFL':'NHL')+' · '+goals.length+(nfl?' TD':' GOAL')+(goals.length===1?' CLIP':' CLIPS'));
+ header.append(result,count);card.append(header);
+ const status=g.final?'Final'+(['SO','OT'].includes(g.periodType)?' / '+g.periodType:''):'In progress';
+ card.append(node('small','meta',fmtTime.format(g.start)+'  ·  '+status));
+ for(const goal of goals){
+  const row=node('button','goal');row.disabled=!goal.available;
+  const period=nfl?(goal.period>4?'OT':'Q'+goal.period):goal.period>3?(goal.period===4?'OT':(goal.period-3)+'OT'):'P'+goal.period;
+  row.append(node('span','when',period+' '+goal.gameClock),node('b','',goal.team+' · '+goal.scorer),node('span','',goal.score),
+   node('span','cue',goal.available?'▶ Replay':goal.time?'No footage':'No time'));
+  row.title=nfl?'Watch touchdown clip':'Watch goal clip';
+  row.onclick=()=>RinkReplay.open(g.key,g.label,goal.time);card.append(row);
+ }
+ const saves=node('div','saves');
+ for(const goal of goals){
+  const file=g.files.find(f=>f.clip&&f.score===goal.score&&f.start<=goal.time&&f.end>goal.time);
+  if(!file)continue;
+  const a=node('a','save','↓ '+goal.scorer+'  ·  '+Math.round((file.end-file.start)/1000)+' s');
+  a.href='/videos/'+file.name;a.download=file.name;a.title='Download '+goal.scorer+' clip';saves.append(a);
+ }
+ if(saves.children.length)card.append(saves);return card;
+}
+let games=null;
+function render(){
+ const term=$('filter').value.trim().toLowerCase(),matches=(games||[]).filter(g=>g.goals.some(x=>x.available)).filter(g=>((g.sport||'NHL')+' '+g.label+' '+g.goals.filter(x=>x.available).map(x=>x.scorer).join(' ')).toLowerCase().includes(term));
+ $('games').replaceChildren();$('msg').textContent=matches.length?'':term?'No matching games.':'Clips will appear here after the 30-second follow-up.';
+ let date='',section;
+ for(const g of matches){
+  if(g.date!==date){
+    date=g.date;section=node('div','grid');$('games').append(node('h2','',fmtDay.format(g.start)),section);
+  }
+  section.append(teamCard(g));
+ }
+}
+async function fetchGames(){
+ try{
+  const r=await fetch('/api/library');if(!r.ok)throw Error();
+  const data=await r.json();if(JSON.stringify(data)!==JSON.stringify(games)){games=data;render()}
+ }catch{if(games===null)$('msg').textContent='The MacBook is unavailable. Retrying…'}
+ setTimeout(fetchGames,15000);
+}
+$('filter').oninput=render;fetchGames();
+</script>
+</html>

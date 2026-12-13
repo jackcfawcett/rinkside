@@ -1,0 +1,17 @@
+﻿Game date,Matchup,Scorer,Team,Period,Elapsed in period,Score away-home,Line,Yes at goal (cents),Yes +3s (cents),No at goal (cents),No +3s (cents),Displayed % at goal,Displayed % +3s,Video fps,First new score in file (seconds),Comparison in file (seconds),Video file,Notes
+2026-12-12,VGK @ TOR,Colton Sissons,TOR,2,00:29,0–1,1+,11,11,99,99,6,6,1,407.0,410.0,VGK-TOR_2026-12-13T01-04-22-906Z_10520661.mp4,No visible change across the Kalshi panel.
+2026-12-12,VGK @ TOR,William Nylander,TOR,2,06:46,0–2,1+,92,92,75,75,91,91,1,868.0,871.0,VGK-TOR_2026-12-13T01-04-22-906Z_10520661.mp4,No visible change across the Kalshi panel.
+2026-12-12,VGK @ TOR,Mark Stone,VGK,2,17:28,2–2,1+,,,1,1,99,99,1,30.0,33.0,VGK-TOR_2026-12-13T01-54-34-914Z_954b37ea.mp4,Yes button shows no numeric price.
+2026-12-12,UTA @ CHI,Teuvo Teravainen,CHI,1,06:10,0–1,1+,17,17,93,93,16,16,2,647.5,650.5,UTA-CHI_2026-12-13T00-06-46-945Z_78e6de15.mp4,No visible change across the Kalshi panel.
+2026-12-12,UTA @ CHI,Dmitri Simashev,UTA,1,10:20,1–1,1+,12,12,99,99,12,12,2,1248.0,1251.0,UTA-CHI_2026-12-13T00-06-46-945Z_78e6de15.mp4,No visible change across the Kalshi panel.
+2026-12-12,UTA @ CHI,Lawson Crouse,UTA,1,18:40,2–1,1+,17,17,90,90,20,20,2,2081.5,2084.5,UTA-CHI_2026-12-13T00-06-46-945Z_78e6de15.mp4,No visible change across the Kalshi panel.
+2026-12-12,UTA @ CHI,Lawson Crouse,UTA,2,07:45,3–1,1+,,,2,2,99,99,2,4290.0,4293.0,UTA-CHI_2026-12-13T00-06-46-945Z_78e6de15.mp4,Yes button shows no numeric price. Second goal. Only the 1+ contract is visible. No visible change across the Kalshi panel.
+2026-12-12,UTA @ CHI,Kevin Stenlund,UTA,2,08:44,4–1,1+,8,8,99,99,7,7,2,4421.5,4424.5,UTA-CHI_2026-12-13T00-06-46-945Z_78e6de15.mp4,No visible change across the Kalshi panel.
+2026-12-12,FLA @ DET,Michael Brandsegg-Nygård,DET,1,00:32,0–1,1+,90,90,75,75,90,90,2,46.5,49.5,FLA-DET_2026-12-13T00-08-17-358Z_8c4657ff.mp4,No visible change across the Kalshi panel.
+2026-12-12,FLA @ DET,Sam Reinhart,FLA,1,10:12,1–1,1+,36,36,76,76,35,35,2,1066.0,1069.0,FLA-DET_2026-12-13T00-08-17-358Z_8c4657ff.mp4,Both panels look frozen over these 3 seconds.
+2026-12-12,FLA @ DET,Seth Jones,FLA,2,10:45,2–1,1+,9,9,96,96,14,14,1,1.0,4.0,FLA-DET_2026-12-13T01-20-46-621Z_20c170f8.mp4,
+2026-12-12,FLA @ DET,Anton Lundell,FLA,2,13:25,3–1,1+,,,,,,,1,,,FLA-DET_2026-12-13T01-23-35-275Z_58f8e6c0.mp4,Recording gap. Real never shows the new score in this clip.
+2026-12-12,ANA @ BUF,Peyton Krebs,BUF,1,12:54,0–1,1+,95,95,79,79,92,92,2,1590.0,1593.0,ANA-BUF_2026-12-13T00-05-16-697Z_8c5bd95f.mp4,No visible change across the Kalshi panel.
+2026-12-12,ANA @ BUF,Cutter Gauthier,ANA,1,14:14,1–1,1+,,,1,1,99,99,2,1766.0,1769.0,ANA-BUF_2026-12-13T00-05-16-697Z_8c5bd95f.mp4,Yes button shows no numeric price. Both panels look frozen over these 3 seconds.
+2026-12-12,WPG @ MIN,Michael McCarron,MIN,3,14:48,1–3,1+,5,5,99,99,11,11,2,3480.0,3483.0,WPG-MIN_2026-12-12T22-08-07-554Z_0d397397.mp4,No visible change across the Kalshi panel.
+2026-12-12,PIT @ TBL,Jeffrey Viel,TBL,3,10:18,1–1,1+,6,6,99,99,13,13,2,2320.0,2323.0,PIT-TBL_2026-12-12T22-08-06-552Z_1c715b86.mp4,No visible change across the Kalshi panel.

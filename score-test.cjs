@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),f=require('./football.cjs');
+const us=[{id:'12',team:{abbreviation:'KC'}},{id:'4',team:{abbreviation:'CIN'}}];
+const games=Array.from({length:12},(_,i)=>({label:'game-'+i,key:String(i),urls:['a','b'],state:'LIVE',sport:'NFL',tier:0,pct:i/12}));
+const choose=(arr,n=2,jobs=new Map())=>f.choose(arr,jobs,new Map(),n).map(g=>g.label);
+const state=(txt,who=12)=>f.field({possession:who,possessionText:txt},us);
+assert.equal(state('KC 1').tier,0);assert.equal(state('CIN 50').tier,0);
+assert.equal(state('CIN 49').tier,1);assert.equal(state('CIN 21').tier,1);
+assert.equal(state('CIN 20').tier,2);assert.equal(state('KC 3',4).tier,2);
+assert.equal(state('CIN 13',4).tier,0);
+assert.equal(f.field({possession:'4',isRedZone:true},us).tier,2);
+assert.equal(f.field({possession:'4',lastPlay:{end:{team:{id:'4'},yardsToEndzone:27}}},us).tier,1);
+const red={...games[1],...state('CIN 19')},mid={...games[2],...state('CIN 47')},best=games[10],nhl={state:'LIVE',key:'202611',urls:['x','y'],label:'PIT @ TBL',intermission:false};
+const active=new Map([[best.key,{}],[nhl.key,{}]]);
+assert.deepEqual(choose([best,red,mid,nhl],2,active),[red.label,mid.label]);
+active.get(best.key).keepUntil=Date.now()+30000;
+assert.deepEqual(choose([best,red,mid,nhl],2,active),[best.label,red.label]);
+assert.deepEqual(choose([{...red,intermission:true},mid,nhl]),[mid.label,nhl.label]);
+assert.deepEqual(choose([{...red,urls:[null,null]},nhl],1),[nhl.label]);
+for(const i of [1,2,3,4,5,9])assert.equal(f.change([0,3],[i,3],0,true),null);
+for(const i of [6,7,8])assert.equal(f.change([0,3],[i,3],0,true),'6–3');
+assert.equal(f.change([0,3],[1,3],0,false),'1–3');
+
+assert.equal(choose(games,1)[0],games[11].label);
+console.log('Priority and scoring checks passed.');
