@@ -52,9 +52,9 @@ const gameDate=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/';
 const abbr=t=>({NJD:'NJ',TBL:'TB',LAK:'LA',SJS:'SJ'}[t]||t);
 const cache=new Map();
-async function api(url,ttl=10000){
+async function api(url,ttl=10000,fresh=false){
  let item=cache.get(url);
- if(!item||Date.now()>item.until){
+ if(fresh||!item||Date.now()>item.until){
   const req=fetch(url,{signal:AbortSignal.timeout(9000)}).then(r=>{if(!r.ok)throw Error('Feed offline');return r.json()});
   item={req,until:Date.now()+ttl};cache.set(url,item);
   for(const [key,v] of cache)if(v.until<Date.now())cache.delete(key);
@@ -88,7 +88,7 @@ function create(dir,jobs){
   const entry=imported[file];
   return Number.isFinite(entry?.start)&&Array.isArray(entry.hits)?{file,start:entry.start,hits:entry.hits}:null;
  }
- const matches=new Map(),owners=new Map(),busy=new Map();
+ const matches=new Map(),owners=new Map(),busy=new Map(),espnBusy=new Map(),pendingFresh=new Set();
  function remember(m){
   matches.set(m.key,m);for(const f of m.files)owners.set(f.file,m);
  }
@@ -113,7 +113,7 @@ function create(dir,jobs){
    m.sport=j.sport||'NHL';
   if(!matches.has(j.key))save(m);
    j.onClip=item=>{m.files.push(item);save(m)};
-   if(m.sport==='NHL')j.checkScorer=()=>poll(m);
+   if(m.sport==='NHL')j.checkScorer=()=>poll(m,true);
    poll(m);
  }
  function register(j){
@@ -145,10 +145,34 @@ function create(dir,jobs){
   }
   for(const m of matches.values())if(!m.checked)poll(m);
  }
- async function refresh(m){
+ function refreshEspn(m,observing){
+   if(espnBusy.has(m.key))return;
+   const task=(async()=>{
+    try{
+     if(!m.espn){
+       const scores=await api(ESPN+'scoreboard?dates='+m.date.replaceAll('-',''),600000);
+       const pair=m.label.split(' @ ').map(abbr).join(' @ ');
+       const event=scores.events.find(e=>e.shortName===pair&&Math.abs(Date.parse(e.date)-m.start)<3600000);
+       if(event)m.espn=event.id;
+     }
+     if(m.espn){
+       const summary=await api(ESPN+'summary?event='+m.espn);
+       const plays=summary.plays||[];
+       const stamp=Date.parse(plays.find(p=>p.period?.number===1&&p.wallclock)?.wallclock);
+       if(stamp>=m.start-600000&&stamp<=m.start+7200000)m.puck=stamp;
+       const latestRows=m.goals.map(({period,gameClock,team,scorer,score})=>({period,gameClock,team,scorer,score}));
+       m.goals=merge(latestRows,plays,m.goals,Date.now(),m.start,observing);m.espnChecked=Date.now();
+       save(m);
+     }
+    }catch{}
+   })().finally(()=>espnBusy.delete(m.key));
+   espnBusy.set(m.key,task);
+ }
+ async function refresh(m,fresh=false){
    if(m.sport==='NFL'){await require('./football.cjs').refresh(m,jobs.get(m.key));save(m);return}
+   const nhl=await api('https://api-web.nhle.com/v1/score/'+m.date,1800,fresh);
+   // Stamp confirmation after the feed response arrives rather than before fetch.
    const now=Date.now();
-   const nhl=await api('https://api-web.nhle.com/v1/score/'+m.date,1800);
    const game=nhl.games.find(x=>String(x.id)===m.key);
    if(!game)return;
    const rows=official(game.goals||[]);
@@ -163,9 +187,15 @@ function create(dir,jobs){
    const live=jobs.get(m.key);
    if(live){
      const c=goalReview.confirm(live,game,now);
-     if(c && live.confirmedGoal?.hit===c.hit && live.confirmedGoal.player===c.player)
+     if(c && live.confirmedGoal?.hit===c.hit && live.confirmedGoal.playerId===c.playerId){
        live.confirmedGoal.confirmed=now;
-     else live.confirmedGoal=c;
+     }else if(c && live.confirmedGoal?.hit===c.hit && live.confirmedGoal.playerId!==c.playerId){
+       live.confirmedGoal={...c,firstNamedAt:live.confirmedGoal.firstNamedAt,scorerChanged:true,
+         previousPlayerId:live.confirmedGoal.playerId};
+     }else{
+       live.confirmedGoal=c;
+     }
+     if(live.confirmedGoal)live.onConfirmed?.(live.confirmedGoal);
    }
    if(live?.started&&live.fallback){
     for(const goal of m.goals){
@@ -177,29 +207,23 @@ function create(dir,jobs){
    }
    if(final&&!m.finished)m.finished=now;
    if(!final)m.finished=null;
-   if(JSON.stringify(old)!==JSON.stringify(m.goals))save(m);
-   if(!m.puck||m.goals.some(g=>g.source!=='play')||!m.espnChecked||now-m.espnChecked>120000){
-    try{
-     if(!m.espn){
-       const scores=await api(ESPN+'scoreboard?dates='+m.date.replaceAll('-',''),600000);
-       const pair=m.label.split(' @ ').map(abbr).join(' @ ');
-       const event=scores.events.find(e=>e.shortName===pair&&Math.abs(Date.parse(e.date)-m.start)<3600000);
-       if(event)m.espn=event.id;
-     }
-     if(m.espn){
-       const summary=await api(ESPN+'summary?event='+m.espn);
-       const plays=summary.plays||[];
-       const stamp=Date.parse(plays.find(p=>p.period?.number===1&&p.wallclock)?.wallclock);
-       if(stamp>=m.start-600000&&stamp<=m.start+7200000)m.puck=stamp;
-       m.goals=merge(rows,plays,m.goals,now,m.start,observing);m.espnChecked=now;
-     }
-    }catch{}
-   }
    save(m);
+   // Keep ESPN enrichment off the NHL confirmation lock so slow summary fetches never stall goal checks.
+   if(!m.puck||m.goals.some(g=>g.source!=='play')||!m.espnChecked||now-m.espnChecked>120000){
+     refreshEspn(m,observing);
+   }
  }
- function poll(m){
-   if(!busy.has(m.key))busy.set(m.key,refresh(m).catch(()=>{}).finally(()=>busy.delete(m.key)));
-   return busy.get(m.key);
+ function poll(m,fresh=false){
+   if(busy.has(m.key)){
+     if(fresh)pendingFresh.add(m.key);
+     return busy.get(m.key);
+   }
+   const run=refresh(m,fresh).catch(()=>{}).finally(()=>{
+     busy.delete(m.key);
+     if(pendingFresh.delete(m.key))poll(m,true);
+   });
+   busy.set(m.key,run);
+   return run;
  }
  function check(){
    for(const j of jobs.values())register(j);

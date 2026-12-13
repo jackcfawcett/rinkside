@@ -42,8 +42,6 @@ function writer(output,fps) {
   };
 }
 
-
-
 const {prepareReal,prepareMarket,fit,viewport,clip}=require('./views.cjs');
 const {change}=require('./football.cjs');
 const goalReview=require('./goal-review.cjs');
@@ -75,8 +73,11 @@ function readScore(){
   const ok=n=>n?.isConnected&&/^\d{1,2}$/.test(n.textContent.trim());
   let pair=window.__rinkScoreNodes;
   if(!pair?.every(ok)){
-    if(performance.now()<(window.__rinkNextScan||0))return null;
-    window.__rinkNextScan=performance.now()+3000;
+    // Re-scan immediately if previously tracked nodes detached during a scoreboard re-render.
+    const detached=Boolean(pair);
+    window.__rinkScoreNodes=null;
+    if(!detached&&performance.now()<(window.__rinkNextScan||0))return null;
+    window.__rinkNextScan=performance.now()+(detached?500:3000);
     const rows=[];
     for(const n of document.querySelectorAll('div,span,b,h1,h2')){
       if(n.childElementCount||!ok(n))continue;
@@ -111,6 +112,9 @@ async function capture(job,dir) {
   job.verified=true;
   Object.assign(job,stats);
   if(job.stop)return;
+  job.onConfirmed=()=>{
+    if(!job.stop&&right&&!right.isClosed())goalReview.sample(job,right,Date.now());
+  };
   let checked=0;
   async function snapshot(){
    if(new URL(left.url()).hostname!=='www.realapp.com'||!sameMarket(right.url(),job.urls[1]))throw Error('Page changed. Checking the matchup again.');
@@ -161,6 +165,7 @@ async function capture(job,dir) {
  }finally{
   job.state='saving';job.cancelLoad=null;
   job.fallback=null;
+  job.onConfirmed=null;
   await clips.finish();
   await Promise.allSettled([left?.close(),publicContext?.close()]);
   job.pair=null;
@@ -168,5 +173,3 @@ async function capture(job,dir) {
  }
 }
 module.exports={capture,closeBrowser,chrome,encoder,viewport,readScore,writer};
-
-

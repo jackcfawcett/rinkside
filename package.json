@@ -9,7 +9,7 @@
     "playwright-core": "1.62.1"
   },
   "scripts": {
-    "test": "node score-test.cjs && node goal-review-test.cjs && node verify-evidence.cjs",
+    "test": "node score-test.cjs && node goal-review-test.cjs && node execution-guard-test.cjs && node verify-evidence.cjs",
     "test:clips": "node testclips.cjs && node clipintegration.cjs"
   }
 }

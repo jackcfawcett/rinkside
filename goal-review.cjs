@@ -25,7 +25,14 @@ function confirm(job,game,now) {
      goals.length!==g.awayScore+g.homeScore || goals.some(p=>!p.playerId) ||
      goals.filter(p=>p.playerId===g.playerId).length!==1 ||
      !g.firstName?.default || !g.lastName?.default)return null;
-  return {hit,player:g.firstName.default+' '+g.lastName.default,confirmed:now};
+  return {
+    hit,
+    playerId:g.playerId,
+    player:g.firstName.default+' '+g.lastName.default,
+    firstNamedAt:now,
+    confirmed:now,
+    scorerChanged:false
+  };
 }
 
 // Executed inside the existing isolated, signed-out market tab.
@@ -51,14 +58,19 @@ function match(rows,player) {
   return found.length===1 && Number.isFinite(cents) && cents>0 && cents<50 ? cents : null;
 }
 // Do not let a busy market page hold up either the stream or the clip writer.
-function sample(job,page,now) {
+function sample(job,page,now,clock=Date.now) {
   const c=job.confirmedGoal;
   if(!c || recentHit(job,now)!==c.hit || now-c.confirmed>16000 || job.readingPrice)return;
   job.readingPrice=true;
+  const readStarted=clock();
   page.evaluate(visibleRows).then(rows=>{
     if(job.confirmedGoal!==c)return;
+    const readFinished=clock();
     const cents=match(rows,c.player);
-    job.goalQuote=cents===null?null:{c,cents,read:now};
+    job.goalQuote=cents===null?null:{
+      c,cents,read:now,readStarted,readFinished,readMs:Math.max(0,readFinished-readStarted)
+    };
+    if(cents!==null)job.onQuote?.(job.goalQuote);
   }).catch(()=>{job.goalQuote=null}).finally(()=>{job.readingPrice=false});
 }
 function review(job,now) {
